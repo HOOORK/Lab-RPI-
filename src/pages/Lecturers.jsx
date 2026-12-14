@@ -1,8 +1,11 @@
+import { useReducer } from 'react';
+import { filterReducer, matchesFilters, readFilters } from '../data/lecturerFilters';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { lecturersData } from '../data/mockData';
 
 const Lecturers = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [filters, dispatch] = useReducer(filterReducer, searchParams, readFilters);
   const { search: listSearch } = useLocation();
   const query = searchParams.get('q') ?? '';
   const sortBy = searchParams.get('sort') === 'name' ? 'name' : '';
@@ -12,7 +15,7 @@ const Lecturers = () => {
       .join(' ')
       .toLocaleLowerCase('ru')
       .replaceAll('ё', 'е');
-    return searchableText.includes(search);
+    return searchableText.includes(search) && matchesFilters(lecturer, filters);
   });
 
   if (sortBy === 'name') {
@@ -27,6 +30,16 @@ const Lecturers = () => {
       nextParams.delete(name);
     }
     setSearchParams(nextParams, { replace: true });
+  }
+
+  function changeRange(type, param, value) {
+    dispatch({ type, value });
+    updateFilter(param, value);
+  }
+
+  function resetFilters() {
+    dispatch({ type: 'reset' });
+    setSearchParams({}, { replace: true });
   }
 
   return (
@@ -44,6 +57,17 @@ const Lecturers = () => {
             <option value="name">По фамилии (А–Я)</option>
           </select>
         </label>
+        <label>
+          Цена занятия до, ₽
+          <input type="number" min="0" step="1" value={filters.maxPrice}
+            onChange={event => changeRange('price', 'maxPrice', event.target.value)} />
+        </label>
+        <label>
+          Стаж от, лет
+          <input type="number" min="0" step="1" value={filters.minExperience}
+            onChange={event => changeRange('experience', 'minExperience', event.target.value)} />
+        </label>
+        <button type="button" className="btn-book" onClick={resetFilters}>Сбросить</button>
       </div>
       {lecturers.length === 0 && <p role="status">Лекторы не найдены.</p>}
       <div className="lecturers-list">
